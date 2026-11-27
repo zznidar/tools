@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Coiled Coil positions parser</title>
+<style>
+body { font-family: system-ui, sans-serif; margin: 2rem; --bck: #fdf3e3;}
+textarea { width: 100%; height: 5rem; font-family: monospace; }
+#seq { font-family: monospace; line-height: 2.2; }
+#seq span { display: inline-block; width: 1.1em; text-align: center; cursor: pointer; }
+.masked { opacity: 0.25; }
+#seq span b { display: block; font-size: 0.7em; font-weight: normal; }
+#out { font-family: monospace; font-size: 1.1em; padding: .5rem; background: #eee; background-color: hsl(from var(--bck) h s calc(l - 10)); word-break: break-all; line-height: 1.5rem; }
+#config {
+  white-space: pre-wrap;
+  background-color: var(--bck);
+}
+</style>
+</head>
+<body>
+<h1>Coiled coil &rarr; RFD4 contig</h1>
+<p>Enter your CC sequence, select which residue positions to mask, and get the config selection for RFdiffusion4‑Proteína.</p>
+
+<p><label>Sequence <textarea id="input"></textarea></label></p>
+<p><label>First residue is position
+<select id="start"></select></label>
+&nbsp;Click a residue to toggle all positions of that letter.</p>
+
+<div id="seq"></div>
+<p style="font-style: italic; text-align: right;">Legenda: <span style="font-size: small;">identity visible to RFD4</span> | <span style="font-size: small;" class="masked">identity masked</span></p>
+<p id="config">conditions: <br>&#9;C_SEQ: <br>&#9;&#9;true: <br>&#9;&#9;&#9;- select: "<span id="out"></span>"</p>
+
+<script>
+const LETTERS = "abcdefg";
+const kept = new Set(LETTERS);
+const $ = id => document.getElementById(id);
+
+$("start").innerHTML = [...LETTERS].map(c => `<option${c === "g" ? " selected" : ""}>${c}</option>`).join("");
+
+function render() {
+  const seq = $("input").value.replace(/[^A-Za-z]/g, "").toUpperCase();
+  const off = LETTERS.indexOf($("start").value);
+  const letterAt = i => LETTERS[(off + i) % 7];
+
+  $("seq").innerHTML = [...seq].map((aa, i) => {
+    const c = letterAt(i);
+    return `<span data-l="${c}" class="${kept.has(c) ? "" : "masked"}">${aa}<b>${c}</b></span>`;
+  }).join("");
+
+  // merge consecutive kept residues into ranges
+  const ranges = [];
+  for (let i = 0; i < seq.length; i++) {
+    if (!kept.has(letterAt(i))) continue;
+    const last = ranges[ranges.length - 1];
+    if (last && last[1] === i) last[1] = i + 1; else ranges.push([i, i + 1]);
+  }
+  const body = ranges.map(([a, b]) => b - a === 1 ? `${a + 1}` : `${a + 1}-${b}`).join(",");
+  $("out").textContent = body ? `sel('A/*/[${body}]')` : "nothing selected";
+}
+
+$("seq").onclick = e => {
+  const l = e.target.closest("span")?.dataset.l;
+  if (!l) return;
+  kept.has(l) ? kept.delete(l) : kept.add(l);
+  render();
+};
+$("input").oninput = $("start").onchange = render;
+render();
+</script>
+</body>
+</html>
